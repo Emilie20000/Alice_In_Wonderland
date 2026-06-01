@@ -5,6 +5,8 @@ import csv
 import sys
 import os
 import requests
+import re
+
 
 CATALOG_PATH = "data/pg_catalog.csv"
 
@@ -108,12 +110,54 @@ def download_book(book_id, output_dir="books"):
         sys.exit(1)
 
 
+def clean_text(text: str, lower: bool = False) -> str:
+
+    cleaned = text
+    start_marker = "*** START OF THE PROJECT GUTENBERG"
+
+    if start_marker in cleaned:
+
+        start_pos = cleaned.find(start_marker)
+        cleaned = cleaned[start_pos + len(start_marker):]
+
+        next_newline = cleaned.find('\n')
+        if next_newline != -1:
+            cleaned = cleaned[next_newline + 1:]
+        else:
+            cleaned = cleaned.lstrip()
+
+    end_marker = "*** END OF THE PROJECT GUTENBERG"
+
+    if end_marker in cleaned:
+        end_pos = cleaned.find(end_marker)
+        cleaned = cleaned[:end_pos]
+    cleaned = re.sub(r'\s+', ' ', cleaned)
+
+    if lower:
+        cleaned = cleaned.lower()
+    return cleaned.strip()
+
+def clean_file(file_path: str, lower: bool = False) -> str:
+
+    try:
+        with open(file_path, 'r', encoding='utf-8') as f:
+            content = f.read()
+        return clean_text(content, lower)
+    except FileNotFoundError:
+        print(f"Error: File '{file_path}' not found.", file=sys.stderr)
+        sys.exit(1)
+    except Exception as e:
+        print(f"Error reading file: {e}", file=sys.stderr)
+        sys.exit(1)
+
 def main():
     parser = argparse.ArgumentParser(prog='tools.py')
 
     op_group = parser.add_mutually_exclusive_group(required=True)
     op_group.add_argument('--info', metavar='ID', type=int, help="Afficher les informations d'un livre")
     op_group.add_argument('--download', metavar='ID', type=int, help="Télécharger le livre en format texte")
+    op_group.add_argument('--clean', metavar='TEXT', type=str, help="Nettoyer un texte (ou chemin de fichier)")
+    parser.add_argument('--lower', action='store_true', help="Convertir le texte nettoyé en minuscules")
 
     args = parser.parse_args()
 
@@ -121,7 +165,13 @@ def main():
         get_book_info(args.info)
     elif args.download:
         download_book(args.download)
+    elif args.clean:
+        if os.path.isfile(args.clean):
+            result = clean_file(args.clean, args.lower)
+        else:
+            result = clean_text(args.clean, args.lower)
 
+        print(result)
 
 if __name__ == "__main__":
     main()
