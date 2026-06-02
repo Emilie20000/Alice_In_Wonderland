@@ -9,7 +9,8 @@ import re
 import string
 import nltk
 from nltk.corpus import stopwords
-from nltk.stem import PorterStemmer
+from nltk.stem import PorterStemmer, WordNetLemmatizer
+from nltk import pos_tag, word_tokenize
 
 CATALOG_PATH = "data/pg_catalog.csv"
 IDX_ID = 0
@@ -17,14 +18,19 @@ IDX_TITLE = 3
 IDX_AUTHOR = 5
 IDX_BOOKSHELVES = 8
 
-
 try:
     STOPWORDS = set(stopwords.words('english'))
     nltk.download('punkt', quiet=True)
+    nltk.download('averaged_perceptron_tagger', quiet=True)
+    nltk.download('wordnet', quiet=True)
+    nltk.download('omw-1.4', quiet=True)
 except LookupError:
     print("Downloading NLTK data...", file=sys.stderr)
     nltk.download('stopwords', quiet=True)
     nltk.download('punkt', quiet=True)
+    nltk.download('averaged_perceptron_tagger', quiet=True)
+    nltk.download('wordnet', quiet=True)
+    nltk.download('omw-1.4', quiet=True)
     STOPWORDS = set(stopwords.words('english'))
 
 stemmer = PorterStemmer()
@@ -159,6 +165,39 @@ def tokenize_text(text: str, mode='words', remove_stop=False, remove_punct=False
     return tokens
 
 
+def postag_text(tokens_string: str) -> list:
+    tokens_list = re.findall(r'\w+[^\w\s]*|[^\w\s]+', tokens_string)
+    tokens_list = [t for t in tokens_list if t]
+    tagged_tokens = pos_tag(tokens_list)
+    return tagged_tokens
+
+
+def normalize_text(text: str, use_stem=False) -> list:
+    tokens = word_tokenize(text)
+
+    if use_stem:
+        stemmer = PorterStemmer()
+        return [stemmer.stem(token).lower() for token in tokens]
+
+    else:
+        lemmatizer = WordNetLemmatizer()
+        tagged = pos_tag(tokens)
+
+        normalized_tokens = []
+        for word, tag in tagged:
+            pos_map = {
+                'N': 'n', 'V': 'v', 'J': 'a', 'R': 'r'
+            }
+
+            nltk_pos = tag[0].upper()
+            wordnet_pos = pos_map.get(nltk_pos, 'n')
+
+            lemma = lemmatizer.lemmatize(word, pos=wordnet_pos)
+            normalized_tokens.append(lemma)
+
+        return normalized_tokens
+
+
 def main():
     parser = argparse.ArgumentParser(prog='tools.py')
 
@@ -167,12 +206,14 @@ def main():
     op_group.add_argument('--download', metavar='ID', type=int, help="Télécharger le livre en format texte")
     op_group.add_argument('--clean', metavar='TEXT', type=str, help="Nettoyer un texte (ou chemin de fichier)")
     op_group.add_argument('--tokenize', metavar='TEXT', type=str, help="Découper un texte en tokens")
+    op_group.add_argument('--postag', metavar='TOKENS', type=str,help="Assigner des tags à une liste de tokens")
+    op_group.add_argument('--normalize', metavar='TOKENS', type=str, help="Normaliser une liste de tokens")
 
     parser.add_argument('--lower', action='store_true', help="Convertir le texte nettoyé en minuscules")
-    parser.add_argument('--sent', action='store_true', help="Tokeniser par phrases (avec --tokenize)")
-    parser.add_argument('--stop', action='store_true', help="Supprimer les stopwords (avec --tokenize)")
-    parser.add_argument('--punct', action='store_true', help="Supprimer la ponctuation (avec --tokenize)")
-    parser.add_argument('--stem', action='store_true', help="Appliquer le stemming (racinisation) aux tokens")
+    parser.add_argument('--sent', action='store_true', help="Tokeniser par phrases")
+    parser.add_argument('--stop', action='store_true', help="Supprimer les stopwords")
+    parser.add_argument('--punct', action='store_true', help="Supprimer la ponctuation")
+    parser.add_argument('--stem', action='store_true', help="Appliquer le stemming")
 
     args = parser.parse_args()
 
@@ -188,14 +229,9 @@ def main():
         print(result)
     elif args.tokenize:
         text_to_process = args.tokenize
-
         if os.path.isfile(args.tokenize):
-            try:
-                with open(args.tokenize, 'r', encoding='utf-8') as f:
-                    text_to_process = f.read()
-            except FileNotFoundError:
-                print(f"Error: File '{args.tokenize}' not found.", file=sys.stderr)
-                sys.exit(1)
+            with open(args.tokenize, 'r', encoding='utf-8') as f:
+                text_to_process = f.read()
 
         tokens = tokenize_text(
             text_to_process,
@@ -204,8 +240,25 @@ def main():
             remove_punct=args.punct,
             do_stem=args.stem
         )
-
         print(tokens)
+
+    elif args.postag:
+        tokens_string = args.postag
+        if os.path.isfile(args.postag):
+            with open(args.postag, 'r', encoding='utf-8') as f:
+                tokens_string = f.read().strip()
+
+        result = postag_text(tokens_string)
+        print(result)
+
+    elif args.normalize:
+        text_to_process = args.normalize
+        if os.path.isfile(args.normalize):
+            with open(args.normalize, 'r', encoding='utf-8') as f:
+                text_to_process = f.read()
+
+        result = normalize_text(text_to_process, use_stem=args.stem)
+        print(result)
 
 
 if __name__ == "__main__":
