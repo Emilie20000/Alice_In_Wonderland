@@ -1,0 +1,220 @@
+#!/usr/bin/env python3
+
+import argparse
+import os
+import sys
+
+from src.catalog import Catalog
+from src.downloader import Downloader
+from src.preprocessing import TextProcessor
+from src.lexical_diversity import LexicalDiversityAnalyzer
+
+from src.exceptions import (
+    BookwormError
+)
+
+CATALOG_PATH = "data/pg_catalog.csv"
+
+
+def read_input(input_value):
+
+    if os.path.isfile(input_value):
+
+        with open(
+            input_value,
+            "r",
+            encoding="utf-8"
+        ) as f:
+
+            return f.read()
+
+    return input_value
+
+
+def main():
+
+    parser = argparse.ArgumentParser(
+        prog="bookworm.py"
+    )
+
+    group = parser.add_mutually_exclusive_group(
+        required=True
+    )
+
+    group.add_argument(
+        "--info",
+        metavar="ID",
+        type=int
+    )
+
+    group.add_argument(
+        "--download",
+        metavar="ID",
+        type=int
+    )
+
+    group.add_argument(
+        "--clean",
+        metavar="TEXT"
+    )
+
+    group.add_argument(
+        "--tokenize",
+        metavar="TEXT"
+    )
+
+    group.add_argument(
+        "--postag",
+        metavar="TEXT"
+    )
+
+    group.add_argument(
+        "--normalize",
+        metavar="TEXT"
+    )
+
+    group.add_argument(
+        "--lexdiv",
+        metavar="ID",
+        type=int
+    )
+
+    parser.add_argument(
+        "--lower",
+        action="store_true"
+    )
+
+    parser.add_argument(
+        "--sent",
+        action="store_true"
+    )
+
+    parser.add_argument(
+        "--stop",
+        action="store_true"
+    )
+
+    parser.add_argument(
+        "--punct",
+        action="store_true"
+    )
+
+    parser.add_argument(
+        "--stem",
+        action="store_true"
+    )
+
+    args = parser.parse_args()
+
+    try:
+
+        if args.info:
+
+            catalog = Catalog(
+                CATALOG_PATH
+            )
+
+            book = catalog.get_book(
+                args.info
+            )
+
+            print(book)
+
+        elif args.download:
+
+            path = Downloader.download(
+                args.download
+            )
+
+            print(
+                f"Book downloaded: {path}"
+            )
+
+        elif args.clean:
+
+            if os.path.isfile(args.clean):
+
+                result = TextProcessor.clean_file(
+                    args.clean,
+                    lower=args.lower
+                )
+
+            else:
+
+                result = TextProcessor.clean(
+                    args.clean,
+                    lower=args.lower
+                )
+
+            print(result)
+
+        elif args.tokenize:
+
+            text = read_input(
+                args.tokenize
+            )
+
+            tokens = TextProcessor.tokenize(
+                text,
+                mode="sentences"
+                if args.sent
+                else "words",
+                remove_stop=args.stop,
+                remove_punct=args.punct,
+                stem=args.stem
+            )
+
+            print(tokens)
+
+        elif args.postag:
+
+            text = read_input(
+                args.postag
+            )
+
+            result = (
+                TextProcessor.pos_tag_text(
+                    text
+                )
+            )
+
+            print(result)
+
+        elif args.normalize:
+
+            text = read_input(
+                args.normalize
+            )
+
+            result = (
+                TextProcessor.normalize(
+                    text,
+                    stem=args.stem
+                )
+            )
+
+            print(result)
+
+        elif args.lexdiv:
+
+            filepath = f"books/{args.lexdiv}.txt"
+            text = TextProcessor.clean_file(
+                filepath,
+                lower=True
+            )
+
+            result = LexicalDiversityAnalyzer.analyze(text)
+            print(result)
+
+    except BookwormError as e:
+
+        print(
+            f"Error: {e}",
+            file=sys.stderr
+        )
+
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
