@@ -12,7 +12,7 @@ from nltk.corpus import stopwords
 from nltk.stem import PorterStemmer, WordNetLemmatizer
 from nltk import pos_tag, word_tokenize
 
-CATALOG_PATH = "data/pg_catalog.csv"
+CATALOG_PATH = "../data/pg_catalog.csv"
 IDX_ID = 0
 IDX_TITLE = 3
 IDX_AUTHOR = 5
