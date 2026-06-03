@@ -8,10 +8,9 @@ from src.catalog import Catalog
 from src.downloader import Downloader
 from src.preprocessing import TextProcessor
 from src.lexical_diversity import LexicalDiversityAnalyzer
+from src.topic_modeler import TopicModeler
 
-from src.exceptions import (
-    BookwormError
-)
+from src.exceptions import (BookwormError)
 
 CATALOG_PATH = "data/pg_catalog.csv"
 
@@ -77,6 +76,12 @@ def main():
         "--lexdiv",
         metavar="ID",
         type=int
+    )
+
+    group.add_argument(
+        "--topics",
+        metavar="ID",
+        type=int,
     )
 
     parser.add_argument(
@@ -205,6 +210,12 @@ def main():
 
             result = LexicalDiversityAnalyzer.analyze(text)
             print(result)
+
+        elif args.topics:
+            filepath = f"books/{args.topics}.txt"
+            clean_text = TextProcessor.clean_file(filepath, lower=True)
+            topics_dict = TopicModeler.analyze_topics(clean_text)
+            print(topics_dict)
 
     except BookwormError as e:
 
