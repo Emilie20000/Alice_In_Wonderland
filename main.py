@@ -9,6 +9,7 @@ from src.downloader import Downloader
 from src.preprocessing import TextProcessor
 from src.lexical_diversity import LexicalDiversityAnalyzer
 from src.topic_modeler import TopicModeler
+from src.entity_extractor import EntityExtractor
 
 from src.exceptions import (BookwormError)
 
@@ -28,6 +29,19 @@ def read_input(input_value):
             return f.read()
 
     return input_value
+
+def get_book_filepath(book_id):
+    filepath = f"books/{book_id}.txt"
+
+    if not os.path.isfile(filepath):
+        try:
+            filepath = Downloader.download(book_id)
+        except Exception as e:
+            raise BookwormError(
+                f"Unable to download book {book_id}: {e}"
+            )
+
+    return filepath
 
 
 def main():
@@ -82,6 +96,12 @@ def main():
         "--topics",
         metavar="ID",
         type=int,
+    )
+
+    group.add_argument(
+        "--entities",
+        metavar="ID",
+        type=int
     )
 
     parser.add_argument(
@@ -202,7 +222,8 @@ def main():
 
         elif args.lexdiv:
 
-            filepath = f"books/{args.lexdiv}.txt"
+            filepath = get_book_filepath(args.lexdiv)
+
             text = TextProcessor.clean_file(
                 filepath,
                 lower=True
@@ -212,10 +233,39 @@ def main():
             print(result)
 
         elif args.topics:
-            filepath = f"books/{args.topics}.txt"
-            clean_text = TextProcessor.clean_file(filepath, lower=True)
-            topics_dict = TopicModeler.analyze_topics(clean_text)
+
+            filepath = get_book_filepath(args.topics)
+
+            clean_text = TextProcessor.clean_file(
+                filepath,
+                lower=True
+            )
+
+            topics_dict = TopicModeler.analyze_topics(
+                clean_text
+            )
+
             print(topics_dict)
+
+        elif args.entities:
+
+            filepath = get_book_filepath(args.entities)
+
+            with open(
+                    filepath,
+                    "r",
+                    encoding="utf-8"
+            ) as f:
+
+                raw_text = f.read()
+
+            entities_dict = (
+                EntityExtractor.extract_entities(
+                    raw_text
+                )
+            )
+
+            print(entities_dict)
 
     except BookwormError as e:
 
