@@ -1,0 +1,23 @@
+version: '3.8'
+
+services:
+  app:
+    build: .
+    container_name: bookworm
+
+    volumes:
+      - .:/app
+
+    working_dir: /app
+
+    command: ["tail", "-f", "/dev/null"]
+
+    environment:
+      - PYTHONUNBUFFERED=1
+
+    networks:
+      - bookworm-net
+
+networks:
+  bookworm-net:
+    driver: bridge
