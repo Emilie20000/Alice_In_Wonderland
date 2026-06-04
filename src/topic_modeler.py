@@ -1,6 +1,10 @@
-from collections import Counter
-from src.preprocessing import TextProcessor
 import re
+
+from sklearn.decomposition import LatentDirichletAllocation
+from sklearn.feature_extraction.text import CountVectorizer
+
+from src.preprocessing import TextProcessor
+
 
 class TopicModeler:
 
@@ -31,28 +35,55 @@ class TopicModeler:
         return sections
 
     @staticmethod
-    def analyze_topics(text: str, section_size: int = 2000) -> dict[int, list[str]]:
+    def analyze_topics(
+        text: str,
+        section_size: int = 2000,
+        n_topics: int = 5,
+        n_words: int = 10
+    ) -> dict[int, list[str]]:
 
         if not text.strip():
             return {}
 
-        sections = TopicModeler.segment_text(text, max_chars=section_size)
+        sections = TopicModeler.segment_text(
+            text,
+            max_chars=section_size
+        )
 
-        result = {}
+        if len(sections) < n_topics:
+            n_topics = max(1, len(sections))
 
-        for idx, section_text in enumerate(sections, start=1):
+        processed_docs = []
+
+        for section in sections:
             tokens = TextProcessor.tokenize(
-                section_text,
+                section,
                 remove_punct=True,
                 remove_stop=True
             )
 
-            if not tokens:
-                continue
+            processed_docs.append(" ".join(tokens))
 
-            freq_vector = Counter(tokens)
-            top_10_items = freq_vector.most_common(10)
-            top_10_words = [word for word, count in top_10_items]
-            result[idx] = top_10_words
+        vectorizer = CountVectorizer()
+        doc_term_matrix = vectorizer.fit_transform(processed_docs)
 
-        return result
+        lda = LatentDirichletAllocation(
+            n_components=n_topics,
+            random_state=42
+        )
+
+        lda.fit(doc_term_matrix)
+
+        feature_names = vectorizer.get_feature_names_out()
+
+        topics = {}
+
+        for topic_idx, topic in enumerate(lda.components_):
+            top_indices = topic.argsort()[-n_words:][::-1]
+
+            topics[topic_idx + 1] = [
+                feature_names[i]
+                for i in top_indices
+            ]
+
+        return topics
