@@ -1,0 +1,26 @@
+import json
+from pathlib import Path
+
+CACHE_DIR = Path(".bookworm_cache")
+CACHE_DIR.mkdir(exist_ok=True)
+
+
+def _path(operation: str, book_id: int) -> Path:
+    return CACHE_DIR / f"{operation}_{book_id}.json"
+
+
+def load(operation: str, book_id: int):
+    path = _path(operation, book_id)
+
+    if path.exists():
+        return json.loads(path.read_text())
+
+    return None
+
+
+def save(operation: str, book_id: int, data):
+    path = _path(operation, book_id)
+
+    path.write_text(
+        json.dumps(data, indent=2, ensure_ascii=False)
+    )
