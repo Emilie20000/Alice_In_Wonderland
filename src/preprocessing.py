@@ -123,7 +123,8 @@ class TextProcessor:
         mode="words",
         remove_stop=False,
         remove_punct=False,
-        stem=False
+        stem=False,
+        lower=True
     ):
 
         cls._initialize_nltk()
@@ -185,10 +186,11 @@ class TextProcessor:
                     not in cls.STOPWORDS
                 ]
 
-            tokens = [
-                t.lower()
-                for t in tokens
-            ]
+            if lower:
+                tokens = [
+                    t.lower()
+                    for t in tokens
+                ]
 
             if stem:
 
