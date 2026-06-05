@@ -250,21 +250,8 @@ def main():
         elif args.entities:
 
             filepath = get_book_filepath(args.entities)
-
-            with open(
-                    filepath,
-                    "r",
-                    encoding="utf-8"
-            ) as f:
-
-                raw_text = f.read()
-
-            entities_dict = (
-                EntityExtractor.extract_entities(
-                    raw_text
-                )
-            )
-
+            clean_text = TextProcessor.clean_file(filepath, lower=False)
+            entities_dict = EntityExtractor.extract_entities(clean_text, book_id=args.entities)
             print(entities_dict)
 
     except BookwormError as e:
