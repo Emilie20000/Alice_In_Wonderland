@@ -6,12 +6,12 @@ import sys
 
 from src.catalog import Catalog
 from src.downloader import Downloader
-from src.preprocessing import TextProcessor
-from src.lexical_diversity import LexicalDiversityAnalyzer
-from src.topic_modeler import TopicModeler
 from src.entity_extractor import EntityExtractor
-
 from src.exceptions import (BookwormError)
+from src.lexical_diversity import LexicalDiversityAnalyzer
+from src.models.bookCard import BookCard
+from src.preprocessing import TextProcessor
+from src.topic_modeler import TopicModeler
 
 CATALOG_PATH = "data/pg_catalog.csv"
 
@@ -100,6 +100,12 @@ def main():
 
     group.add_argument(
         "--entities",
+        metavar="ID",
+        type=int
+    )
+
+    group.add_argument(
+        "--card",
         metavar="ID",
         type=int
     )
@@ -253,6 +259,41 @@ def main():
             clean_text = TextProcessor.clean_file(filepath, lower=False)
             entities_dict = EntityExtractor.extract_entities(clean_text, book_id=args.entities)
             print(entities_dict)
+
+        elif args.card:
+
+            catalog = Catalog(CATALOG_PATH)
+            book = catalog.get_book(args.card)
+            filepath = get_book_filepath(args.card)
+
+            clean_text = TextProcessor.clean_file(
+                filepath,
+                lower=True
+            )
+
+            lexdiv_result = LexicalDiversityAnalyzer.analyze(
+                clean_text
+            )
+
+            topics_result = TopicModeler.analyze_topics(
+                clean_text
+            )
+
+            entities_result = EntityExtractor.extract_entities(
+                clean_text,
+                book_id=args.card
+            )
+
+            card = BookCard(
+                book=book,
+                lexdiv=lexdiv_result,
+                topics=topics_result,
+                entities=entities_result,
+                summary="",
+                similar=[]
+            )
+
+            print(card.to_dict())
 
     except BookwormError as e:
 
