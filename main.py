@@ -9,9 +9,11 @@ from src.downloader import Downloader
 from src.entity_extractor import EntityExtractor
 from src.exceptions import (BookwormError)
 from src.lexical_diversity import LexicalDiversityAnalyzer
-from src.models.bookCard import BookCard
+from src.models.book_card import BookCard
 from src.preprocessing import TextProcessor
 from src.topic_modeler import TopicModeler
+from src.similarity_search import SimilaritySearch
+
 
 CATALOG_PATH = "data/pg_catalog.csv"
 
@@ -106,6 +108,12 @@ def main():
 
     group.add_argument(
         "--card",
+        metavar="ID",
+        type=int
+    )
+
+    group.add_argument(
+        "--similar",
         metavar="ID",
         type=int
     )
@@ -294,6 +302,14 @@ def main():
             )
 
             print(card.to_dict())
+
+        elif args.similar:
+
+            result = SimilaritySearch.find_similar(
+                args.similar
+            )
+
+            print(result)
 
     except BookwormError as e:
 
