@@ -1,6 +1,6 @@
 # Pipeline de Topic 
 
-## Descrition
+## Description
 La classe Topic Modeler implémente un pipeline de modélisation thématique (Topic Modeling) qui repose sur l'algorithme Latent Dirichlet Allocation (LDA). L'objectif est d'identifier automatiquement les thématiques latente dans les textes volumineux sans faire d'annotations préalables.
 
 Le pipeline fonctionne en cinq étapes :
@@ -12,7 +12,8 @@ Le pipeline fonctionne en cinq étapes :
 
 ## Diagramme du pipeline
 
-flowchart TD 
+```mermaid 
+    flowchart TD
     A[Document brut] --> B[Segmentation du texte] 
     B --> C[Section 1] 
     B --> D[Section 2] 
@@ -35,6 +36,7 @@ flowchart TD
     P --> S[Thématiques interprétables] 
     Q --> S 
     R --> S
+```
 
 ## Bibliothèque utilisée
 
