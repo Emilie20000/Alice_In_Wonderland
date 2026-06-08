@@ -4,19 +4,19 @@ import nltk
 
 from nltk import pos_tag
 from nltk import word_tokenize
+from nltk.tokenize import sent_tokenize
 
 from nltk.corpus import stopwords
 
 from nltk.stem import (
-    PorterStemmer,
-    WordNetLemmatizer
+PorterStemmer,
+WordNetLemmatizer
 )
 
 from src.exceptions import (
-    FileProcessingError,
-    PreprocessingError
+FileProcessingError,
+PreprocessingError
 )
-
 
 class TextProcessor:
 
@@ -31,65 +31,165 @@ class TextProcessor:
         resources = [
             "stopwords",
             "punkt",
+            "punkt_tab",
             "averaged_perceptron_tagger",
             "wordnet",
             "omw-1.4"
         ]
 
         for resource in resources:
-            nltk.download(resource, quiet=True)
+            nltk.download(
+                resource,
+                quiet=True
+            )
 
-        cls.STOPWORDS = set(stopwords.words("english"))
+        cls.STOPWORDS = set(
+            stopwords.words("english")
+        )
+
         cls.STEMMER = PorterStemmer()
+
+        cls.LEMMATIZER = WordNetLemmatizer()
 
         cls._initialized = True
 
     @classmethod
-    def clean(cls, text: str, lower: bool = False) -> str:
+    def _remove_gutenberg_header_footer(
+        cls,
+        text
+    ):
+
+        text = re.sub(
+            r".*?\*\*\* START OF THE PROJECT GUTENBERG.*?\*\*\*",
+            "",
+            text,
+            flags=re.DOTALL | re.IGNORECASE
+        )
+
+        text = re.sub(
+            r"\*\*\* END OF THE PROJECT GUTENBERG.*",
+            "",
+            text,
+            flags=re.DOTALL | re.IGNORECASE
+        )
+
+        return text
+
+    @classmethod
+    def _remove_table_of_contents(
+        cls,
+        text
+    ):
+
+        return re.sub(
+            r"CONTENTS\s+.*?(CHAPTER\s+[IVXLC\d]+)",
+            r"\1",
+            text,
+            flags=re.DOTALL | re.IGNORECASE
+        )
+
+    @classmethod
+    def _remove_illustrations(
+        cls,
+        text
+    ):
+
+        return re.sub(
+            r"\[Illustration.*?\]",
+            "",
+            text,
+            flags=re.IGNORECASE
+        )
+
+    @classmethod
+    def _remove_boilerplate(
+        cls,
+        text
+    ):
+
+        text = re.sub(
+            r"Transcriber's Note:.*?(?=\n\n)",
+            "",
+            text,
+            flags=re.DOTALL | re.IGNORECASE
+        )
+
+        return text
+
+    @classmethod
+    def _normalize_whitespace(
+        cls,
+        text
+    ):
+
+        text = re.sub(
+            r"\r\n?",
+            "\n",
+            text
+        )
+
+        text = re.sub(
+            r"\n{3,}",
+            "\n\n",
+            text
+        )
+
+        text = re.sub(
+            r"[ \t]+",
+            " ",
+            text
+        )
+
+        return text.strip()
+
+    @classmethod
+    def clean(
+        cls,
+        text,
+        lower=False
+    ):
 
         cls._initialize_nltk()
 
         try:
 
-            cleaned = text
+            text = cls._remove_gutenberg_header_footer(
+                text
+            )
 
-            start_marker = "*** START OF THE PROJECT GUTENBERG"
+            text = cls._remove_table_of_contents(
+                text
+            )
 
-            if start_marker in cleaned:
+            text = cls._remove_illustrations(
+                text
+            )
 
-                start_pos = cleaned.find(start_marker)
+            text = cls._remove_boilerplate(
+                text
+            )
 
-                cleaned = cleaned[start_pos + len(start_marker):]
-
-                next_newline = cleaned.find("\n")
-
-                if next_newline != -1:
-                    cleaned = cleaned[next_newline + 1:]
-                else:
-                    cleaned = cleaned.lstrip()
-
-            end_marker = "*** END OF THE PROJECT GUTENBERG"
-
-            if end_marker in cleaned:
-
-                end_pos = cleaned.find(end_marker)
-
-                cleaned = cleaned[:end_pos]
-
-            cleaned = re.sub(r"\s+", " ", cleaned)
+            text = cls._normalize_whitespace(
+                text
+            )
 
             if lower:
-                cleaned = cleaned.lower()
+                text = text.lower()
 
-            return cleaned.strip()
+            return text
 
         except Exception as e:
+
             raise PreprocessingError(
                 f"Text cleaning failed: {e}"
             )
 
     @classmethod
-    def clean_file(cls, file_path: str, lower: bool = False) -> str:
+    def clean_file(
+        cls,
+        file_path,
+        lower=False
+    ):
 
         try:
 
@@ -107,11 +207,13 @@ class TextProcessor:
             )
 
         except FileNotFoundError:
+
             raise FileProcessingError(
                 f"File not found: {file_path}"
             )
 
         except Exception as e:
+
             raise FileProcessingError(
                 f"Unable to read file: {e}"
             )
@@ -119,7 +221,7 @@ class TextProcessor:
     @classmethod
     def tokenize(
         cls,
-        text: str,
+        text,
         mode="words",
         remove_stop=False,
         remove_punct=False,
@@ -131,102 +233,69 @@ class TextProcessor:
 
         try:
 
-            text = (
-                text
-                .replace("\n", " ")
-                .replace("\r", " ")
-            )
-
             if mode == "sentences":
 
-                raw_tokens = re.split(
-                    r"(?<=[.!?])\s+",
-                    text
-                )
-
-                tokens = [
-                    t.strip()
-                    for t in raw_tokens
-                    if t.strip()
-                ]
+                tokens = sent_tokenize(text)
 
             else:
 
-                temp_text = re.sub(
-                    r"[^\w\s]",
-                    " ",
-                    text
-                )
-
-                tokens = temp_text.split()
-
-                tokens = [
-                    t
-                    for t in tokens
-                    if t
-                ]
+                tokens = word_tokenize(text)
 
             if remove_punct:
 
                 tokens = [
-                    t
-                    for t in tokens
-                    if not all(
-                        char in string.punctuation
-                        for char in t
-                    )
+                    token
+                    for token in tokens
+                    if token not in string.punctuation
+                ]
+
+            if lower:
+
+                tokens = [
+                    token.lower()
+                    for token in tokens
                 ]
 
             if remove_stop:
 
                 tokens = [
-                    t
-                    for t in tokens
-                    if t.lower()
+                    token
+                    for token in tokens
+                    if token.lower()
                     not in cls.STOPWORDS
-                ]
-
-            if lower:
-                tokens = [
-                    t.lower()
-                    for t in tokens
                 ]
 
             if stem:
 
                 tokens = [
-                    cls.STEMMER.stem(t)
-                    for t in tokens
+                    cls.STEMMER.stem(token)
+                    for token in tokens
                 ]
 
             return tokens
 
         except Exception as e:
+
             raise PreprocessingError(
                 f"Tokenization failed: {e}"
             )
 
     @classmethod
-    def pos_tag_text(cls, text: str):
+    def pos_tag_text(
+        cls,
+        text
+    ):
 
         cls._initialize_nltk()
 
         try:
 
-            tokens = re.findall(
-                r"\w+[^\w\s]*|[^\w\s]+",
-                text
-            )
-
-            tokens = [
-                t
-                for t in tokens
-                if t
-            ]
+            tokens = word_tokenize(text)
 
             return pos_tag(tokens)
 
         except Exception as e:
+
             raise PreprocessingError(
                 f"POS tagging failed: {e}"
             )
@@ -234,7 +303,7 @@ class TextProcessor:
     @classmethod
     def normalize(
         cls,
-        text: str,
+        text,
         stem=False
     ):
 
@@ -251,12 +320,6 @@ class TextProcessor:
                     for token in tokens
                 ]
 
-            lemmatizer = WordNetLemmatizer()
-
-            tagged = pos_tag(tokens)
-
-            normalized_tokens = []
-
             pos_map = {
                 "N": "n",
                 "V": "v",
@@ -264,27 +327,49 @@ class TextProcessor:
                 "R": "r"
             }
 
+            tagged = pos_tag(tokens)
+
+            normalized = []
+
             for word, tag in tagged:
 
-                nltk_pos = tag[0].upper()
-
-                wordnet_pos = pos_map.get(
-                    nltk_pos,
+                wn_pos = pos_map.get(
+                    tag[0].upper(),
                     "n"
                 )
 
-                lemma = lemmatizer.lemmatize(
+                lemma = cls.LEMMATIZER.lemmatize(
                     word,
-                    pos=wordnet_pos
+                    pos=wn_pos
                 )
 
-                normalized_tokens.append(
+                normalized.append(
                     lemma.lower()
                 )
 
-            return normalized_tokens
+            return normalized
 
         except Exception as e:
+
             raise PreprocessingError(
                 f"Normalization failed: {e}"
             )
+
+    @classmethod
+    def split_chapters(
+        cls,
+        text
+    ):
+
+        chapters = re.split(
+            r"\n\s*CHAPTER\s+[IVXLC\d]+\b",
+            text,
+            flags=re.IGNORECASE
+        )
+
+        return [
+            chapter.strip()
+            for chapter in chapters
+            if chapter.strip()
+        ]
+
