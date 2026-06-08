@@ -50,14 +50,14 @@ La similarité cosinus mesure la proximité entre deux vecteurs TF-IDF.
 
 Formule :
 
-[
-Similarity(A,B)=\frac{A \cdot B}{||A|| \times ||B||}
-]
+$$
+\text{Similarité}(A, B) = \frac{A \cdot B}{||A|| \times ||B||} = \cos(\theta)
+$$
 
-Un score proche de :
-
-* 1 indique une forte similarité ;
-* 0 indique peu de similarité.
+Interprétation du score :
+- **Proche de 1** : Forte similarité (les vecteurs pointent dans la même direction, $\theta \approx 0^\circ$).
+- **Proche de 0** : Peu ou pas de similarité (les vecteurs sont orthogonaux, $\theta \approx 90^\circ$).
+- **Proche de -1** : Dissimilarité forte (les vecteurs pointent dans des directions opposées, $\theta \approx 180^\circ$).   
 
 ### Joblib
 

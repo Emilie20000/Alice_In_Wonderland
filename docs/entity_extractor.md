@@ -64,14 +64,10 @@ permet de détecter automatiquement :
 * les personnes (`PER`)
 * les lieux (`LOC`)
 
-à partir du texte.
+à partir du texte
 
 
 ### defaultdict
-
-```python
-from collections import defaultdict
-```
 
 Cette structure permet de compter efficacement le nombre d'occurrences de chaque personnage et lieu dans le texte.
 
