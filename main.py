@@ -292,13 +292,17 @@ def main():
                 book_id=args.card
             )
 
+            similar_result = SimilaritySearch.find_similar(
+                args.card
+            )
+
             card = BookCard(
                 book=book,
                 lexdiv=lexdiv_result,
                 topics=topics_result,
                 entities=entities_result,
                 summary="",
-                similar=[]
+                similar=similar_result
             )
 
             print(card.to_dict())
