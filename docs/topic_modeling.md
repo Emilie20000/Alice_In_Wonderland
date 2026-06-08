@@ -56,13 +56,18 @@ Son rôle consiste à :
 
 Formule mathématique :
 
-[
-X \in \mathbb{N}^{n \times m}
-]
+$$
+X = \begin{pmatrix} 
+x_{11} & \cdots & x_{1m} \\
+\vdots & \ddots & \vdots \\
+x_{n1} & \cdots & x_{nm}
+\end{pmatrix}
+$$
 
-- (n) représente le nombre de documents
-- (m) représente la taille du vocabulaire
-- (X_{ij}) correspond au nombre d'occurrences du mot (j) dans le document (i)
+Avec :
+- **$n$** : le nombre de documents (lignes)
+- **$m$** : la taille du vocabulaire (colonnes)
+- **$X_{ij}$** : le nombre d'occurrences du mot $j$ dans le document $i$
 
 
 ### LatentDirichletAllocation
