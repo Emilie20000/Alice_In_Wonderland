@@ -56,6 +56,7 @@ Son rôle consiste à :
 
 Formule mathématique :
 
+
 $$
 X = \begin{pmatrix} 
 x_{11} & \cdots & x_{1m} \\
@@ -68,6 +69,7 @@ Avec :
 - **$n$** : le nombre de documents (lignes)
 - **$m$** : la taille du vocabulaire (colonnes)
 - **$X_{ij}$** : le nombre d'occurrences du mot $j$ dans le document $i$
+
 
 
 ### LatentDirichletAllocation
