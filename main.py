@@ -13,7 +13,7 @@ from src.models.book_card import BookCard
 from src.preprocessing import TextProcessor
 from src.topic_modeler import TopicModeler
 from src.similarity_search import SimilaritySearch
-
+from src.summarizer import Summarizer
 
 CATALOG_PATH = "data/pg_catalog.csv"
 
@@ -114,6 +114,12 @@ def main():
 
     group.add_argument(
         "--similar",
+        metavar="ID",
+        type=int
+    )
+
+    group.add_argument(
+        "--summarize",
         metavar="ID",
         type=int
     )
@@ -310,6 +316,19 @@ def main():
             )
 
             print(result)
+
+        elif args.summarize:
+
+            filepath = get_book_filepath(args.summarize)
+            text = TextProcessor.clean_file(filepath, lower=False)
+            chapters = TextProcessor.split_chapters(text)
+
+            print(Summarizer.summarize(
+                text=text,
+                chapters=chapters,
+                n_sentences=5,
+                method="textrank"
+            ))
 
     except BookwormError as e:
 
