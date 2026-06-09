@@ -2,14 +2,15 @@ import re
 import nltk
 import numpy as np
 
-from collections import Counter
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.decomposition import TruncatedSVD
 from sklearn.cluster import KMeans
 from sklearn.metrics.pairwise import cosine_similarity
 
+from cache.cache_manager import load, save
+from src.preprocessing import TextProcessor
 from src.entity_extractor import EntityExtractor
-
+from src.topic_modeler import TopicModeler
 
 class Summarizer:
 
@@ -26,7 +27,7 @@ class Summarizer:
             s.strip()
             for s in nltk.sent_tokenize(text)
             if (
-                    len(s.split()) > 10
+                    12 <= len(s.split()) <= 40
                     and '"' not in s
                     and "“" not in s
                     and "”" not in s
@@ -34,166 +35,344 @@ class Summarizer:
         ]
 
     @staticmethod
-    def lsa_summary(text: str, n_sentences: int = 5) -> str:
-        text = Summarizer._clean_text(text)
-        sentences = Summarizer._sentences(text)
-
-        if len(sentences) <= n_sentences:
-            return " ".join(sentences)
-
-        vectorizer = TfidfVectorizer(stop_words="english", max_df=0.9)
-        try:
-            tfidf = vectorizer.fit_transform(sentences)
-        except ValueError:
-            return " ".join(sentences[:n_sentences])
-
-        n_components = min(5, tfidf.shape[0] - 1)
-        svd = TruncatedSVD(n_components=n_components, random_state=42)
-
-        lsa = svd.fit_transform(tfidf)
-
-        scores = np.sum(np.abs(lsa), axis=1)
-
-        top_idx = np.argsort(scores)[-n_sentences:]
-        top_idx.sort()
-
-        return " ".join(sentences[i] for i in top_idx)
-
-
-    @staticmethod
-    def textrank_summary(text: str, n_sentences: int = 5) -> str:
-        text = Summarizer._clean_text(text)
-        sentences = Summarizer._sentences(text)
-
-        if len(sentences) <= n_sentences:
-            return " ".join(sentences)
-
-        vectorizer = TfidfVectorizer(stop_words="english")
-        tfidf = vectorizer.fit_transform(sentences)
-
-        sim_matrix = cosine_similarity(tfidf)
-
-        scores = np.ones(len(sentences))
-
-        for _ in range(10):
-            new_scores = np.ones(len(sentences)) * 0.15
-            for i in range(len(sentences)):
-                for j in range(len(sentences)):
-                    if i != j:
-                        new_scores[i] += 0.85 * sim_matrix[j][i] * scores[j]
-            scores = new_scores
-
-        top_idx = np.argsort(scores)[-n_sentences:]
-        top_idx.sort()
-
-        return " ".join(sentences[i] for i in top_idx)
-
-    @staticmethod
-    def clustering_summary(text: str, n_sentences: int = 5) -> str:
-        text = Summarizer._clean_text(text)
-        sentences = Summarizer._sentences(text)
-
-        if len(sentences) <= n_sentences:
-            return " ".join(sentences)
-
-        vectorizer = TfidfVectorizer(stop_words="english")
-        tfidf = vectorizer.fit_transform(sentences)
-
-        k = min(n_sentences, len(sentences))
-
-        model = KMeans(n_clusters=k, random_state=42, n_init=10)
-        labels = model.fit_predict(tfidf)
-
-        summary = []
-
-        for cluster_id in range(k):
-            idx = np.where(labels == cluster_id)[0]
-            if len(idx) == 0:
-                continue
-
-            centroid = model.cluster_centers_[cluster_id]
-            best = idx[np.argmax(tfidf[idx].dot(centroid))]
-
-            summary.append((best, sentences[best]))
-
-        summary.sort()
-        return " ".join(s for _, s in summary[:n_sentences])
-
-    @staticmethod
-    def lsa_with_entities(text: str, n_sentences: int = 5) -> str:
-        text = Summarizer._clean_text(text)
-        sentences = Summarizer._sentences(text)
-
-        if len(sentences) <= n_sentences:
-            return " ".join(sentences)
-
-        vectorizer = TfidfVectorizer(stop_words="english", max_df=0.9)
-
-        tfidf = vectorizer.fit_transform(sentences)
-
-        svd = TruncatedSVD(n_components=min(5, tfidf.shape[0] - 1))
-        lsa = svd.fit_transform(tfidf)
-
-        lsa_scores = np.sum(np.abs(lsa), axis=1)
-
-        entities = EntityExtractor.extract_entities(text)
-        entity_list = entities.get("characters", []) + entities.get("locations", [])
-        entity_counts = Counter(entity_list)
-
-        final_scores = []
-
-        for i, sent in enumerate(sentences):
-            entity_score = 0
-
-            for e in entity_counts:
-                if e.lower() in sent.lower():
-                    entity_score += entity_counts[e]
-
-            if len(sent.split()) < 15:
-                entity_score *= 0.3
-
-            final = (
-                    0.6 * lsa_scores[i]
-                    + 0.2 * entity_score
-            )
-            final_scores.append((final, i))
-
-        top = sorted(final_scores, reverse=True)[:n_sentences]
-        idx = sorted(i for _, i in top)
-
-        return " ".join(sentences[i] for i in idx)
-
-    @staticmethod
-    def hierarchical_summary(chapters: list, n_sentences: int = 5) -> str:
-        if not isinstance(chapters, list):
-            raise ValueError("chapters must be a list")
-
-        partials = []
-
-        for chapter in chapters:
-            if isinstance(chapter, str):
-                partials.append(Summarizer.lsa_summary(chapter, 2))
-
-        combined = " ".join(partials)
-
-        return Summarizer.lsa_with_entities(combined, n_sentences)
-
-    @staticmethod
     def summarize(
-        text: str,
-        chapters: list = None,
-        n_sentences: int = 5,
-        method: str = "lsa"
+            text: str,
+            n_sentences: int = 5,
+            book_id: int = None
     ) -> str:
 
-        if method == "textrank":
-            return Summarizer.textrank_summary(text, n_sentences)
+        if book_id is not None:
 
-        elif method == "clustering":
-            return Summarizer.clustering_summary(text, n_sentences)
+            cached = load(
+                "summary",
+                book_id
+            )
 
-        elif method == "hierarchical" and chapters:
-            return Summarizer.hierarchical_summary(chapters, n_sentences)
+            if cached:
+                return cached
 
-        else:
-            return Summarizer.lsa_summary(text, n_sentences)
+        text = Summarizer._clean_text(text)
+        chapters = TextProcessor.split_chapters(text)
+        preview_chapters = chapters[:3]
+        preview_text = "\n\n".join(
+            preview_chapters
+        )
+
+        sentences = Summarizer._sentences(
+            preview_text
+        )
+
+        if len(sentences) <= n_sentences:
+            return " ".join(sentences)
+
+        preview_limit = min(
+            len(sentences),
+            max(
+                50,
+                int(len(sentences) * 0.25)
+            )
+        )
+
+        sentences = sentences[:preview_limit]
+
+        try:
+
+            vectorizer = TfidfVectorizer(
+                stop_words="english",
+                max_df=0.85,
+                min_df=2,
+                ngram_range=(1, 2)
+            )
+
+            tfidf = vectorizer.fit_transform(
+                sentences
+            )
+
+        except ValueError:
+
+            return " ".join(
+                sentences[:n_sentences]
+            )
+
+        n = len(sentences)
+        final_scores = np.zeros(n)
+
+        try:
+
+            svd = TruncatedSVD(
+                n_components=min(
+                    5,
+                    tfidf.shape[0] - 1
+                ),
+                random_state=42
+            )
+
+            lsa = svd.fit_transform(
+                tfidf
+            )
+
+            lsa_scores = np.sum(
+                np.abs(lsa),
+                axis=1
+            )
+
+            lsa_scores /= (
+                    lsa_scores.max() + 1e-9
+            )
+
+            final_scores += (
+                    0.35 * lsa_scores
+            )
+
+        except Exception:
+            pass
+
+        try:
+
+            sim = cosine_similarity(
+                tfidf
+            )
+
+            tr = np.ones(n)
+
+            for _ in range(8):
+
+                new = np.ones(n) * 0.15
+
+                for i in range(n):
+                    for j in range(n):
+
+                        if i == j:
+                            continue
+
+                        new[i] += (
+                                0.85
+                                * sim[j][i]
+                                * tr[j]
+                        )
+
+                tr = new
+
+            tr /= (
+                    tr.max() + 1e-9
+            )
+
+            final_scores += (
+                    0.30 * tr
+            )
+
+        except Exception:
+            pass
+
+        try:
+
+            topics = TopicModeler.analyze_topics(
+                text,
+                book_id=book_id,
+                n_topics=5,
+                n_words=10
+            )
+
+            topic_words = set()
+
+            for words in topics.values():
+                topic_words.update(
+                    w.lower()
+                    for w in words
+                )
+
+            topic_scores = np.zeros(n)
+
+            for i, sentence in enumerate(
+                    sentences
+            ):
+                lower = sentence.lower()
+
+                topic_scores[i] = sum(
+                    1
+                    for word in topic_words
+                    if word in lower
+                )
+
+            if topic_scores.max() > 0:
+                topic_scores /= (
+                    topic_scores.max()
+                )
+
+            final_scores += (
+                    0.15 * topic_scores
+            )
+
+        except Exception:
+            pass
+
+        try:
+
+            entities = (
+                EntityExtractor.extract_entities(
+                    text,
+                    book_id
+                )
+            )
+
+            important_entities = set()
+
+            important_entities.update(
+                e.lower()
+                for e in entities.get(
+                    "characters",
+                    []
+                )[:15]
+            )
+
+            important_entities.update(
+                e.lower()
+                for e in entities.get(
+                    "locations",
+                    []
+                )[:10]
+            )
+
+            entity_scores = np.zeros(n)
+
+            for i, sentence in enumerate(
+                    sentences
+            ):
+                lower = sentence.lower()
+
+                entity_scores[i] = sum(
+                    1
+                    for entity in important_entities
+                    if entity in lower
+                )
+
+            if entity_scores.max() > 0:
+                entity_scores /= (
+                    entity_scores.max()
+                )
+
+            final_scores += (
+                    0.35 * entity_scores
+            )
+
+        except Exception:
+            pass
+
+        for i, sentence in enumerate(
+                sentences
+        ):
+
+            lower = sentence.lower()
+
+            if (
+                    '"' in sentence
+                    or "“" in sentence
+                    or "”" in sentence
+            ):
+                final_scores[i] -= 0.25
+
+            if (
+                    "will you" in lower
+                    or "won't you" in lower
+                    or "won’t you" in lower
+            ):
+                final_scores[i] -= 0.50
+
+            if len(sentence.split()) < 10:
+                final_scores[i] -= 0.10
+
+        for i, sentence in enumerate(sentences):
+
+            s = sentence.strip()
+
+            if re.match(
+                    r"(?i)^chapter\s+[ivxlcdm\d]+",
+                    s
+            ):
+                final_scores[i] -= 5
+
+            if (
+                    len(s.split()) <= 6
+                    and s.istitle()
+            ):
+                final_scores[i] -= 3
+
+            letters = [c for c in s if c.isalpha()]
+            if letters:
+                upper_ratio = (
+                        sum(
+                            1 for c in letters
+                            if c.isupper()
+                        )
+                        / len(letters)
+                )
+
+                if upper_ratio > 0.8:
+                    final_scores[i] -= 3
+
+            if not re.search(
+                    r"[.!?]$",
+                    s
+            ):
+                final_scores[i] -= 2
+
+            if len(s.split()) < 5:
+                final_scores[i] -= 2
+
+        for i in range(n):
+
+            pos = i / n
+            if pos < 0.10:
+                final_scores[i] += 0.80
+            elif pos < 0.25:
+                final_scores[i] += 0.50
+            elif pos < 0.50:
+                final_scores[i] += 0.20
+
+        ranked = np.argsort(
+            final_scores
+        )[::-1]
+
+        selected = []
+
+        for idx in ranked:
+            sentence = sentences[idx]
+            redundant = False
+
+            for kept in selected:
+                sim_score = cosine_similarity(
+                    vectorizer.transform(
+                        [sentence]
+                    ),
+                    vectorizer.transform(
+                        [kept]
+                    )
+                )[0][0]
+
+                if sim_score > 0.80:
+                    redundant = True
+                    break
+
+            if not redundant:
+                selected.append(
+                    sentence
+                )
+
+            if len(selected) >= n_sentences:
+                break
+
+        selected = sorted(
+            selected,
+            key=lambda s: sentences.index(s)
+        )
+
+        summary = " ".join(selected)
+
+        if book_id is not None:
+            save(
+                "summary",
+                book_id,
+                summary
+            )
+
+        return summary
