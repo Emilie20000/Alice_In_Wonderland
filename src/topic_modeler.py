@@ -3,6 +3,7 @@ import re
 from sklearn.decomposition import LatentDirichletAllocation
 from sklearn.feature_extraction.text import CountVectorizer
 
+from cache.cache_manager import load, save
 from src.preprocessing import TextProcessor
 
 
@@ -37,10 +38,19 @@ class TopicModeler:
     @staticmethod
     def analyze_topics(
         text: str,
+        book_id: int = None,
         section_size: int = 2000,
         n_topics: int = 5,
         n_words: int = 10
     ) -> dict[int, list[str]]:
+
+        print("BOOK ID =", book_id)
+
+        if book_id is not None:
+            cached = load("topics", book_id)
+
+            if cached:
+                return cached
 
         if not text.strip():
             return {}
@@ -85,5 +95,8 @@ class TopicModeler:
                 feature_names[i]
                 for i in top_indices
             ]
+
+        if book_id is not None:
+            save("topics", book_id, topics)
 
         return topics

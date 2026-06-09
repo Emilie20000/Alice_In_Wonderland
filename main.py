@@ -249,7 +249,7 @@ def main():
                 lower=True
             )
 
-            result = LexicalDiversityAnalyzer.analyze(text)
+            result = LexicalDiversityAnalyzer.analyze(text, book_id=args.lexdiv)
             print(result)
 
         elif args.topics:
@@ -262,7 +262,8 @@ def main():
             )
 
             topics_dict = TopicModeler.analyze_topics(
-                clean_text
+                clean_text,
+                book_id=args.topics
             )
 
             print(topics_dict)
@@ -286,11 +287,13 @@ def main():
             )
 
             lexdiv_result = LexicalDiversityAnalyzer.analyze(
-                clean_text
+                clean_text,
+                book_id=args.card
             )
 
             topics_result = TopicModeler.analyze_topics(
-                clean_text
+                clean_text,
+                book_id=args.card
             )
 
             entities_result = EntityExtractor.extract_entities(
@@ -329,9 +332,7 @@ def main():
 
             print(Summarizer.summarize(
                 text=text,
-                chapters=chapters,
                 n_sentences=5,
-                method="textrank"
             ))
 
     except BookwormError as e:

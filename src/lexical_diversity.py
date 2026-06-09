@@ -1,12 +1,27 @@
 from collections import Counter
 
+from cache.cache_manager import load, save
 from src.preprocessing import TextProcessor
 
 
 class LexicalDiversityAnalyzer:
 
     @staticmethod
-    def analyze(text):
+    def analyze(
+        text,
+        book_id: int = None
+    ):
+
+        print("BOOK ID =", book_id)
+
+        if book_id is not None:
+            cached = load(
+                "lexical_diversity",
+                book_id
+            )
+
+            if cached:
+                return cached
 
         tokens = TextProcessor.tokenize(
             text,
@@ -17,6 +32,16 @@ class LexicalDiversityAnalyzer:
 
         tok = len(tokens)
 
+        if tok == 0:
+            return {
+                "tok": 0,
+                "typ": 0,
+                "hap": 0,
+                "ttr": 0,
+                "mwl": 0,
+                "mwf": 0
+            }
+
         typ = len(counts)
 
         hap = sum(
@@ -25,7 +50,7 @@ class LexicalDiversityAnalyzer:
             if count == 1
         )
 
-        return {
+        result = {
             "tok": tok,
             "typ": typ,
             "hap": hap,
@@ -36,3 +61,12 @@ class LexicalDiversityAnalyzer:
             ),
             "mwf": round(tok / typ, 4)
         }
+
+        if book_id is not None:
+            save(
+                "lexical_diversity",
+                book_id,
+                result
+            )
+
+        return result
