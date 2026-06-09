@@ -14,7 +14,7 @@ Le projet permet de :
 * rechercher des livres similaires ;
 * produire une fiche complète d’un livre.
 
----
+
 
 # Installation
 
@@ -22,10 +22,8 @@ Le projet permet de :
 
 ```bash
 git clone git@github.com:EpitechMscProPromo2028/T-AIA-600-LIL_10.git
-
 ```
 
----
 
 # Exécution avec Docker
 
@@ -33,6 +31,12 @@ git clone git@github.com:EpitechMscProPromo2028/T-AIA-600-LIL_10.git
 
 ```bash
 ocker compose up --build -d
+```
+
+## Se connecter au conteneur
+
+```bash
+docker exec -it bookworm bash
 ```
 
 
