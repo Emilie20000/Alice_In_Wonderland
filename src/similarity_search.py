@@ -103,8 +103,6 @@ class SimilaritySearch:
     @staticmethod
     def find_similar(book_id, top_n=5):
 
-        print("BOOK ID =", book_id)
-
         cached = load("similar_books", book_id)
 
         if cached:
