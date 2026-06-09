@@ -301,6 +301,13 @@ def main():
                 book_id=args.card
             )
 
+            summarize_result = Summarizer.summarize(
+                clean_text,
+                n_sentences=5,
+                book_id=args.card
+            )
+
+
             similar_result = SimilaritySearch.find_similar(
                 args.card
             )
@@ -310,7 +317,7 @@ def main():
                 lexdiv=lexdiv_result,
                 topics=topics_result,
                 entities=entities_result,
-                summary="",
+                summary=summarize_result,
                 similar=similar_result
             )
 
@@ -328,11 +335,11 @@ def main():
 
             filepath = get_book_filepath(args.summarize)
             text = TextProcessor.clean_file(filepath, lower=False)
-            chapters = TextProcessor.split_chapters(text)
 
             print(Summarizer.summarize(
                 text=text,
                 n_sentences=5,
+                book_id=args.summarize
             ))
 
     except BookwormError as e:
