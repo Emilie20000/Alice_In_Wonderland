@@ -12,8 +12,6 @@ class LexicalDiversityAnalyzer:
         book_id: int = None
     ):
 
-        print("BOOK ID =", book_id)
-
         if book_id is not None:
             cached = load(
                 "lexical_diversity",
