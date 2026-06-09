@@ -13,7 +13,7 @@ from src.models.book_card import BookCard
 from src.preprocessing import TextProcessor
 from src.topic_modeler import TopicModeler
 from src.similarity_search import SimilaritySearch
-
+from src.summarizer import Summarizer
 
 CATALOG_PATH = "data/pg_catalog.csv"
 
@@ -114,6 +114,12 @@ def main():
 
     group.add_argument(
         "--similar",
+        metavar="ID",
+        type=int
+    )
+
+    group.add_argument(
+        "--summarize",
         metavar="ID",
         type=int
     )
@@ -243,7 +249,7 @@ def main():
                 lower=True
             )
 
-            result = LexicalDiversityAnalyzer.analyze(text)
+            result = LexicalDiversityAnalyzer.analyze(text, book_id=args.lexdiv)
             print(result)
 
         elif args.topics:
@@ -256,7 +262,8 @@ def main():
             )
 
             topics_dict = TopicModeler.analyze_topics(
-                clean_text
+                clean_text,
+                book_id=args.topics
             )
 
             print(topics_dict)
@@ -280,17 +287,26 @@ def main():
             )
 
             lexdiv_result = LexicalDiversityAnalyzer.analyze(
-                clean_text
+                clean_text,
+                book_id=args.card
             )
 
             topics_result = TopicModeler.analyze_topics(
-                clean_text
+                clean_text,
+                book_id=args.card
             )
 
             entities_result = EntityExtractor.extract_entities(
                 clean_text,
                 book_id=args.card
             )
+
+            summarize_result = Summarizer.summarize(
+                clean_text,
+                n_sentences=5,
+                book_id=args.card
+            )
+
 
             similar_result = SimilaritySearch.find_similar(
                 args.card
@@ -301,7 +317,7 @@ def main():
                 lexdiv=lexdiv_result,
                 topics=topics_result,
                 entities=entities_result,
-                summary="",
+                summary=summarize_result,
                 similar=similar_result
             )
 
@@ -314,6 +330,17 @@ def main():
             )
 
             print(result)
+
+        elif args.summarize:
+
+            filepath = get_book_filepath(args.summarize)
+            text = TextProcessor.clean_file(filepath, lower=False)
+
+            print(Summarizer.summarize(
+                text=text,
+                n_sentences=5,
+                book_id=args.summarize
+            ))
 
     except BookwormError as e:
 

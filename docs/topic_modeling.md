@@ -4,37 +4,48 @@
 La classe Topic Modeler implémente un pipeline de modélisation thématique (Topic Modeling) qui repose sur l'algorithme Latent Dirichlet Allocation (LDA). L'objectif est d'identifier automatiquement les thématiques latente dans les textes volumineux sans faire d'annotations préalables.
 
 Le pipeline fonctionne en cinq étapes :
-1. Segmentation du texte en sections
-2. Prétraitement linguistique (tokenization + suppression des stop word et ponctuation)
-3. Construction d'une matrice document-terme
-4. Interférence des sujets à l'aide de LDA
-5. Extraction des mots-clés représentatifs
+1. Nettoyage et segmentation du texte en sections
+2. Tokenisation linguistique
+3. Filtrage lexical et grammatical
+4. Construction de la matrice Document-Terme
+5. Inférence des sujets via LDA
+6. Extraction des mots-clés représentatifs de chaque sujet
 
 ## Diagramme du pipeline
 
 ```mermaid 
     flowchart TD
-    A[Document brut] --> B[Segmentation du texte] 
-    B --> C[Section 1] 
-    B --> D[Section 2] 
-    B --> E[Section N] 
-    C --> F[Tokenisation] 
-    D --> F 
-    E --> F 
-    F --> G[Suppression des stopwords] 
-    G --> H[Suppression de la ponctuation] 
-    H --> I[Documents prétraités] 
-    I --> J[CountVectorizer] 
-    J --> K[Matrice Document-Terme] 
-    K --> L[Latent Dirichlet Allocation LDA] 
-    L --> M[Sujet 1] 
-    L --> N[Sujet 2] 
-    L --> O[Sujet K] 
-    M --> P[Top N mots] 
-    N --> Q[Top N mots] 
-    O --> R[Top N mots] 
-    P --> S[Thématiques interprétables] 
-    Q --> S 
+
+    A[Raw Book] --> B[Text Segmentation]
+    
+    B --> C[Section 1]
+    B --> D[Section 2]
+    B --> E[Section N]
+    
+    C --> F[Tokenization]
+    D --> F
+    E --> F
+    
+    F --> G[Stopword Removal]
+    G --> H[POS Filtering]
+    
+    H --> I[Retain Nouns and Adjectives]
+    
+    I --> J[CountVectorizer]
+    J --> K[Document-Term Matrix]
+    
+    K --> L[Latent Dirichlet Allocation]
+    
+    L --> M[Topic 1]
+    L --> N[Topic 2]
+    L --> O[Topic K]
+    
+    M --> P[Top Words]
+    N --> Q[Top Words]
+    O --> R[Top Words]
+    
+    P --> S[Interpretable Themes]
+    Q --> S
     R --> S
 ```
 
@@ -56,7 +67,6 @@ Son rôle consiste à :
 
 Formule mathématique :
 
-
 $$
 X = \begin{pmatrix} 
 x_{11} & \cdots & x_{1m} \\
@@ -69,7 +79,6 @@ Avec :
 - **$n$** : le nombre de documents (lignes)
 - **$m$** : la taille du vocabulaire (colonnes)
 - **$X_{ij}$** : le nombre d'occurrences du mot $j$ dans le document $i$
-
 
 
 ### LatentDirichletAllocation

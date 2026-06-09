@@ -5,6 +5,7 @@ import joblib
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
+from cache.cache_manager import load, save
 from src.preprocessing import TextProcessor
 
 CATALOG_PATH = "data/pg_catalog.csv"
@@ -102,6 +103,11 @@ class SimilaritySearch:
     @staticmethod
     def find_similar(book_id, top_n=5):
 
+        cached = load("similar_books", book_id)
+
+        if cached:
+            return cached
+
         ids, titles, categories, X = SimilaritySearch._get_model()
 
         id_to_idx = {bid: i for i, bid in enumerate(ids)}
@@ -139,12 +145,11 @@ class SimilaritySearch:
             if len(filtered) >= top_n:
                 break
 
-        return [
-            {
-                "id": ids[i],
-                "title": titles[i],
-                "categories": categories[i],
-                "score": float(score)
-            }
+        result = [
+            titles[i]
             for i, score in filtered
         ]
+
+        save("similar_books", book_id, result)
+
+        return result

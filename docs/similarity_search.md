@@ -59,7 +59,6 @@ Interprétation du score :
 - **Proche de 0** : Peu ou pas de similarité (les vecteurs sont orthogonaux, $\theta \approx 90^\circ$).
 - **Proche de -1** : Dissimilarité forte (les vecteurs pointent dans des directions opposées, $\theta \approx 180^\circ$).   
 
-
 ### Joblib
 
 ```python

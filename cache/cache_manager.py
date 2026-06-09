@@ -6,7 +6,10 @@ CACHE_DIR.mkdir(exist_ok=True)
 
 
 def _path(operation: str, book_id: int) -> Path:
-    return CACHE_DIR / f"{operation}_{book_id}.json"
+    book_dir = CACHE_DIR / str(book_id)
+    book_dir.mkdir(parents=True, exist_ok=True)
+
+    return book_dir / f"{operation}.json"
 
 
 def load(operation: str, book_id: int):
